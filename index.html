@@ -12,6 +12,9 @@
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
+    .product-card, button, select, input[type="checkbox"] {
+      touch-action: manipulation;
+    }
     .product-card {
       container-type: inline-size;
       transition: border-color .15s, box-shadow .15s, transform .15s;
@@ -135,7 +138,7 @@
   </div>
 
   <script>
-    let APP_DATA = null, EVENTS = [], STORAGE_KEY = 'tdr_goods_selection_v2';
+    let APP_DATA = null, EVENTS = [], ITEM_MAP = new Map(), STORAGE_KEY = 'tdr_goods_selection_v2';
     let selected = {}, activeEventIds = new Set(), searchQuery = '', onlyChecked = false;
 
     const PARK_META = {
@@ -145,6 +148,9 @@
     };
     const money = n => '¥' + Number(n || 0).toLocaleString('ja-JP');
     const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    const escapeAttr = val => (typeof CSS !== 'undefined' && CSS.escape)
+      ? CSS.escape(String(val))
+      : String(val).replace(/["\\]/g, '\\$&');
 
     // アクセントカラーを白と混ぜて淡い背景色を生成（ratioが大きいほど濃くなる）
     function tintWithWhite(color, ratio = 0.15) {
@@ -188,12 +194,13 @@
       return { by, linesBy, grand, units, lines };
     }
 
+    // サマリーカード自体は初回のみ構築し、以降は数値・透明度のみ更新する
     function renderSummary() {
       const t = totals();
       const cards = EVENTS.map(e => {
         const pm = PARK_META[e.park] || PARK_META.both;
         const evImg = (e.eventImage || '').trim();
-        return `<div class="summary-card relative overflow-hidden bg-white border ${activeEventIds.has(e.id) ? 'border-slate-200' : 'border-slate-200/50 opacity-35'} rounded-2xl shadow-sm min-w-0">
+        return `<div data-summary-card="${esc(e.id)}" class="summary-card relative overflow-hidden bg-white border ${activeEventIds.has(e.id) ? 'border-slate-200' : 'border-slate-200/50 opacity-35'} rounded-2xl shadow-sm min-w-0">
           ${evImg ? `<img src="${esc(evImg)}" alt="" aria-hidden="true" loading="lazy" class="absolute inset-0 w-full h-full object-cover blur-[4px] scale-110 pointer-events-none select-none" onerror="this.remove()" /><div class="absolute inset-0 bg-white/75 pointer-events-none"></div>` : ''}
           <div class="summary-card-inner relative z-10 h-full p-3.5 sm:p-4 flex flex-col justify-between">
             <div>
@@ -204,8 +211,8 @@
               <div class="summary-card-title mt-2 text-xs font-extrabold text-slate-800 leading-snug line-clamp-3" title="${esc(e.title)}">${esc(e.title)}</div>
             </div>
             <div class="mt-2">
-              <div class="summary-card-amount text-xl sm:text-2xl font-black text-slate-900 tabular-nums">${money(t.by[e.id])}</div>
-              <div class="summary-card-sub mt-1 text-[11px] text-slate-600 leading-snug">選択 ${t.linesBy[e.id]}商品 / ${esc(formatDate(e.startDate, e.saleLabel))}</div>
+              <div data-summary-amount="${esc(e.id)}" class="summary-card-amount text-xl sm:text-2xl font-black text-slate-900 tabular-nums">${money(t.by[e.id])}</div>
+              <div class="summary-card-sub mt-1 text-[11px] text-slate-600 leading-snug">選択 <span data-summary-lines="${esc(e.id)}">${t.linesBy[e.id]}</span>商品 / ${esc(formatDate(e.startDate, e.saleLabel))}</div>
             </div>
           </div>
         </div>`;
@@ -215,13 +222,97 @@
           <div class="summary-card-inner relative z-10 h-full p-3.5 sm:p-4 flex flex-col justify-between">
             <div class="summary-card-title text-xs font-bold text-slate-300">全イベント合計（${EVENTS.length}イベント）</div>
             <div class="mt-2">
-              <div class="summary-card-amount text-2xl sm:text-3xl font-black tabular-nums">${money(t.grand)}</div>
-              <div class="summary-card-sub mt-1 text-[11px] text-slate-300">${t.lines}商品・合計 ${t.units}個を選択中</div>
+              <div id="summaryGrandAmount" class="summary-card-amount text-2xl sm:text-3xl font-black tabular-nums">${money(t.grand)}</div>
+              <div id="summaryGrandDetail" class="summary-card-sub mt-1 text-[11px] text-slate-300">${t.lines}商品・合計 ${t.units}個を選択中</div>
             </div>
           </div>
         </div>`;
       document.getElementById('stickyTotalAmount').textContent = money(t.grand);
       document.getElementById('stickyTotalDetail').textContent = `${t.lines}商品・合計 ${t.units}個を選択中`;
+    }
+
+    function updateSummaryValues() {
+      const t = totals();
+      for (const e of EVENTS) {
+        const key = escapeAttr(e.id);
+        const card = document.querySelector(`[data-summary-card="${key}"]`);
+        if (card) {
+          const active = activeEventIds.has(e.id);
+          card.classList.toggle('border-slate-200', active);
+          card.classList.toggle('border-slate-200/50', !active);
+          card.classList.toggle('opacity-35', !active);
+        }
+        const amtEl = document.querySelector(`[data-summary-amount="${key}"]`);
+        if (amtEl) amtEl.textContent = money(t.by[e.id]);
+        const linesEl = document.querySelector(`[data-summary-lines="${key}"]`);
+        if (linesEl) linesEl.textContent = String(t.linesBy[e.id]);
+      }
+      const grandAmt = document.getElementById('summaryGrandAmount');
+      if (grandAmt) grandAmt.textContent = money(t.grand);
+      const grandDet = document.getElementById('summaryGrandDetail');
+      if (grandDet) grandDet.textContent = `${t.lines}商品・合計 ${t.units}個を選択中`;
+      document.getElementById('stickyTotalAmount').textContent = money(t.grand);
+      document.getElementById('stickyTotalDetail').textContent = `${t.lines}商品・合計 ${t.units}個を選択中`;
+    }
+
+    function updateSectionSubtotals() {
+      const root = document.getElementById('productsContainer');
+      root.querySelectorAll('[data-ev-section]').forEach(sec => {
+        let secTotal = 0;
+        sec.querySelectorAll('[data-card]').forEach(card => {
+          const id = card.dataset.card;
+          const qty = Number(selected[id] || 0);
+          if (qty > 0) {
+            const it = ITEM_MAP.get(id);
+            secTotal += Number(it?.price || 0) * qty;
+          }
+        });
+        const totalEl = sec.querySelector('[data-ev-subtotal]');
+        if (totalEl) totalEl.textContent = money(secTotal);
+      });
+    }
+
+    // グッズ選択・個数変更時にDOMを再生成せず、該当カードと集計値だけを部分更新する
+    function updateSelectionUI(itemIds) {
+      const root = document.getElementById('productsContainer');
+      let removedAny = false;
+
+      for (const id of itemIds) {
+        const qty = Number(selected[id] || 0);
+        const it = ITEM_MAP.get(id);
+        const sub = qty ? Number(it?.price || 0) * qty : 0;
+        const selector = `[data-card="${escapeAttr(id)}"]`;
+
+        root.querySelectorAll(selector).forEach(card => {
+          if (onlyChecked && qty <= 0) {
+            const sec = card.closest('[data-ev-section]');
+            card.remove();
+            removedAny = true;
+            if (sec && !sec.querySelector('[data-card]')) sec.remove();
+            return;
+          }
+          card.classList.toggle('is-checked', qty > 0);
+          const chk = card.querySelector('[data-chk]');
+          if (chk) chk.checked = qty > 0;
+          const sel = card.querySelector('[data-qty]');
+          if (sel) {
+            sel.disabled = qty <= 0;
+            sel.value = String(qty > 0 ? qty : 1);
+          }
+          const subEl = card.querySelector('[data-sub]');
+          if (subEl) {
+            subEl.textContent = qty ? money(sub) : '未選択';
+            subEl.style.color = qty ? 'var(--item-dark)' : '#94a3b8';
+          }
+        });
+      }
+
+      if (removedAny && !root.querySelector('[data-ev-section]')) {
+        root.innerHTML = '<div class="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center text-slate-500 text-sm">該当する商品がありません。</div>';
+      } else {
+        updateSectionSubtotals();
+      }
+      updateSummaryValues();
     }
 
     function renderControls() {
@@ -282,7 +373,7 @@
         const soft = tintWithWhite(accent, 0.15);
 
         html += `
-        <section class="space-y-3" style="--item-accent:${esc(accent)};--item-dark:${esc(ev.dark||'#103c5b')};--item-soft:${esc(soft)}">
+        <section data-ev-section="${esc(ev.id)}" class="space-y-3" style="--item-accent:${esc(accent)};--item-dark:${esc(ev.dark||'#103c5b')};--item-soft:${esc(soft)}">
           <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-2 border-b border-slate-200">
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -295,7 +386,7 @@
               </div>
               <div class="text-xs text-slate-500">${esc(formatDate(ev.startDate, ev.saleLabel))} ／ ${ev.items.length}アイテム</div>
             </div>
-            <div class="text-base sm:text-lg font-extrabold tabular-nums">この表示の小計 <span style="color:var(--item-dark)">${money(secTotal)}</span></div>
+            <div class="text-base sm:text-lg font-extrabold tabular-nums">この表示の小計 <span data-ev-subtotal="${esc(ev.id)}" style="color:var(--item-dark)">${money(secTotal)}</span></div>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
@@ -321,7 +412,7 @@
                     <select data-qty="${esc(it.id)}" ${qty ? '' : 'disabled'} class="product-card-qty border border-slate-200 rounded-lg px-1.5 py-0.5 text-xs font-bold bg-white disabled:opacity-40 cursor-pointer">
                       ${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${qty === n ? 'selected' : ''}>${n}個</option>`).join('')}
                     </select>
-                    <span class="ml-auto font-extrabold tabular-nums truncate" style="color:${qty ? 'var(--item-dark)' : '#94a3b8'}">${qty ? money(sub) : '未選択'}</span>
+                    <span data-sub="${esc(it.id)}" class="ml-auto font-extrabold tabular-nums truncate" style="color:${qty ? 'var(--item-dark)' : '#94a3b8'}">${qty ? money(sub) : '未選択'}</span>
                   </div>
                 </div>
               </article>`;
@@ -339,35 +430,43 @@
         const ev = EVENTS.find(e => e.id === b.dataset.evAll);
         if (!ev) return;
         ev.items.forEach(it => { selected[it.id] = 1; });
-        saveSel(); renderSummary(); renderProducts();
+        saveSel();
+        if (onlyChecked) { updateSummaryValues(); renderProducts(); }
+        else updateSelectionUI(ev.items.map(it => it.id));
       }));
       // イベント全解除
       root.querySelectorAll('[data-ev-none]').forEach(b => b.addEventListener('click', () => {
         const ev = EVENTS.find(e => e.id === b.dataset.evNone);
         if (!ev) return;
         ev.items.forEach(it => { delete selected[it.id]; });
-        saveSel(); renderSummary(); renderProducts();
+        saveSel();
+        updateSelectionUI(ev.items.map(it => it.id));
       }));
       root.querySelectorAll('[data-link]').forEach(a => a.addEventListener('click', e => e.stopPropagation()));
       root.querySelectorAll('[data-chk]').forEach(c => {
         c.addEventListener('click', e => e.stopPropagation());
         c.addEventListener('change', () => {
-          c.checked ? (selected[c.dataset.chk] = selected[c.dataset.chk] || 1) : delete selected[c.dataset.chk];
-          saveSel(); renderSummary(); renderProducts();
+          const id = c.dataset.chk;
+          c.checked ? (selected[id] = selected[id] || 1) : delete selected[id];
+          saveSel(); updateSelectionUI([id]);
         });
       });
       root.querySelectorAll('[data-qty]').forEach(s => {
         s.addEventListener('click', e => e.stopPropagation());
-        s.addEventListener('change', () => { selected[s.dataset.qty] = Number(s.value); saveSel(); renderSummary(); renderProducts(); });
+        s.addEventListener('change', () => {
+          const id = s.dataset.qty;
+          selected[id] = Number(s.value);
+          saveSel(); updateSelectionUI([id]);
+        });
       });
       root.querySelectorAll('[data-card]').forEach(card => card.addEventListener('click', () => {
         const id = card.dataset.card;
         selected[id] ? delete selected[id] : (selected[id] = 1);
-        saveSel(); renderSummary(); renderProducts();
+        saveSel(); updateSelectionUI([id]);
       }));
     }
 
-    function renderAll() { renderControls(); renderSummary(); renderProducts(); }
+    function renderAll() { renderControls(); updateSummaryValues(); renderProducts(); }
 
     document.getElementById('btnSelectAllEvents').addEventListener('click', () => { activeEventIds = new Set(EVENTS.map(e => e.id)); renderAll(); });
     document.getElementById('btnSelectLandEvents').addEventListener('click', () => { activeEventIds = new Set(getLandIds()); renderAll(); });
@@ -377,7 +476,12 @@
     document.getElementById('btnOnlyChecked').addEventListener('click', toggleOnly);
     document.getElementById('stickyOnlyCheckedBtn').addEventListener('click', toggleOnly);
     document.getElementById('btnResetAll').addEventListener('click', () => {
-      if (Object.keys(selected).length && confirm('選択した商品と個数をすべてリセットしますか？')) { selected = {}; saveSel(); renderSummary(); renderProducts(); }
+      if (Object.keys(selected).length && confirm('選択した商品と個数をすべてリセットしますか？')) {
+        const prevIds = Object.keys(selected);
+        selected = {};
+        saveSel();
+        updateSelectionUI(prevIds);
+      }
     });
     document.getElementById('scrollTopBtn').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
@@ -423,6 +527,11 @@
           };
         });
 
+        ITEM_MAP = new Map();
+        for (const e of EVENTS) {
+          for (const it of e.items) ITEM_MAP.set(it.id, it);
+        }
+
         STORAGE_KEY = `tdr_goods_sel_${APP_DATA.appName || 'default'}_v2`;
         if (APP_DATA.siteTitle) { document.title = APP_DATA.siteTitle; document.getElementById('siteTitle').textContent = APP_DATA.siteTitle; }
         if (APP_DATA.siteSubtitle) document.getElementById('siteSubtitle').textContent = APP_DATA.siteSubtitle;
@@ -437,6 +546,7 @@
 
         loadSel();
         activeEventIds = new Set(EVENTS.map(e => e.id));
+        renderSummary();
         renderAll();
       } catch (err) {
         document.getElementById('productsContainer').innerHTML = `<div class="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-6 text-sm">${esc(err.message)}</div>`;
