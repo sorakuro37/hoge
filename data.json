@@ -6,8 +6,8 @@
       "short": "TDS 25th GRAND FINALE",
       "park": "tds",
       "startDate": "2027-01-12",
-      "accent": "#00a0f0",
-      "eventImage": "",
+      "accent": "#47bfff",
+      "eventImage": "images/events/ev_mxt401u9_3291.webp",
       "official": "https://www.tokyodisneyresort.jp/treasure/tds25th/menu03.html",
       "catalog": "https://www.tokyodisneyresort.jp/treasure/tds25th/goods09.html",
       "goodsListUrl": "https://www.tokyodisneyresort.jp/iframe/goods/17948990522/"
@@ -19,7 +19,7 @@
       "park": "tdl",
       "startDate": "2027-01-12",
       "accent": "#ff66eb",
-      "eventImage": "",
+      "eventImage": "images/events/ev_mxt40c10_mxhx.webp",
       "official": "https://www.tokyodisneyresort.jp/treasure/minniesfunderland2027/",
       "catalog": "https://www.tokyodisneyresort.jp/treasure/minniesfunderland2027/goods.html",
       "goodsListUrl": "https://www.tokyodisneyresort.jp/iframe/goods/17948946862/"
@@ -31,7 +31,7 @@
       "park": "tds",
       "startDate": "2027-01-14",
       "accent": "#ffca99",
-      "eventImage": "",
+      "eventImage": "images/events/ev_mxt40ld3_blta.webp",
       "official": "https://www.tokyodisneyresort.jp/treasure/duffy/special/heartboundribbons/",
       "catalog": "https://www.tokyodisneyresort.jp/treasure/duffy/special/heartboundribbons/goods.html",
       "goodsListUrl": "https://www.tokyodisneyresort.jp/iframe/goods/17947922012/"

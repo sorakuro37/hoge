@@ -12,28 +12,71 @@
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
-    .product-card { transition: border-color .15s, box-shadow .15s, transform .15s; }
+    .product-card {
+      container-type: inline-size;
+      transition: border-color .15s, box-shadow .15s, transform .15s;
+    }
     .product-card:hover { transform: translateY(-1px); }
     .product-card.is-checked {
       border-color: var(--item-accent, #137c99);
       box-shadow: 0 6px 20px -4px rgba(15, 23, 42, .12);
     }
     .custom-check { accent-color: var(--item-accent, #137c99); }
+
+    /* イベントサマリーカード（正方形寄りの比率＋狭い画面での自動縮小） */
+    .summary-card {
+      container-type: inline-size;
+      aspect-ratio: 1.15 / 1;
+      transition: opacity .15s, border-color .15s;
+    }
+    @container (max-width: 185px) {
+      .summary-card-inner { padding: 0.65rem; }
+      .summary-card-badge { font-size: 0.62rem; padding: 0.1rem 0.35rem; }
+      .summary-card-title { font-size: 0.72rem; line-height: 1.25; margin-top: 0.35rem; }
+      .summary-card-amount { font-size: 1.08rem; }
+      .summary-card-sub { font-size: 0.62rem; line-height: 1.3; }
+    }
+    @container (max-width: 140px) {
+      .summary-card-inner { padding: 0.5rem; }
+      .summary-card-title { font-size: 0.64rem; }
+      .summary-card-amount { font-size: 0.94rem; }
+      .summary-card-sub { font-size: 0.58rem; }
+    }
+
+    /* 狭い画面（スマホ2列など）ではグッズカード内部を自動縮小して2列表示を維持 */
+    @container (max-width: 185px) {
+      .product-card-body { padding: 0.45rem; gap: 0.25rem; }
+      .product-card-name { font-size: 0.72rem; line-height: 1.25; }
+      .product-card-price { font-size: 0.92rem; }
+      .product-card-meta { font-size: 0.65rem; }
+      .product-card-footer { font-size: 0.68rem; padding-top: 0.3rem; gap: 0.25rem; }
+      .product-card-qty { padding: 0.12rem 0.2rem; font-size: 0.68rem; }
+      .product-card-qty-label { display: none; }
+      .product-card-check { width: 1.05rem; height: 1.05rem; top: 0.35rem; left: 0.35rem; }
+    }
+    @container (max-width: 140px) {
+      .product-card-body { padding: 0.35rem; }
+      .product-card-name { font-size: 0.65rem; }
+      .product-card-price { font-size: 0.82rem; }
+      .product-card-footer { font-size: 0.62rem; }
+      .product-card-qty { font-size: 0.62rem; padding: 0.08rem 0.15rem; }
+    }
   </style>
 </head>
 <body class="text-slate-800 antialiased pb-28">
   <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-7">
-    <header class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-sky-900 to-cyan-700 text-white px-5 py-6 sm:px-8 sm:py-8 shadow-lg">
-      <div class="relative z-10">
+    <header class="relative overflow-hidden rounded-3xl bg-slate-900 bg-cover bg-center text-white px-5 py-6 sm:px-8 sm:py-8 shadow-lg" style="background-image: url('./images/header.webp');">
+      <div class="absolute inset-0 bg-gradient-to-br from-slate-950/70 via-slate-900/50 to-slate-900/35"></div>
+      <div class="relative z-10 drop-shadow-sm">
         <div class="text-[11px] sm:text-xs font-extrabold tracking-[0.18em] text-cyan-200 uppercase">TOKYO DISNEY RESORT / GOODS PLANNER</div>
         <h1 id="siteTitle" class="mt-2 text-2xl sm:text-4xl font-black tracking-tight">グッズ購入チェックリスト</h1>
-        <p id="siteSubtitle" class="mt-2 text-xs sm:text-sm text-sky-100/90 max-w-3xl leading-relaxed">
+        <p id="siteSubtitle" class="mt-2 text-xs sm:text-sm text-sky-100/95 max-w-3xl leading-relaxed">
           気になるグッズにチェックを入れて購入個数を指定すると、イベント別・全体の合計金額を自動計算します。選択内容はお使いのブラウザに保存されます。
         </p>
       </div>
     </header>
 
-    <section id="summaryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-5"></section>
+    <section id="summaryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3 mt-5"></section>
 
     <section class="mt-5 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
       <div class="flex flex-col lg:flex-row lg:items-center gap-3">
@@ -41,18 +84,18 @@
           <span class="text-xs font-bold text-slate-500 mr-1">自動選択:</span>
           <button type="button" id="btnSelectAllEvents" class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold border transition cursor-pointer">すべて</button>
           <button type="button" id="btnSelectLandEvents" class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold border transition cursor-pointer inline-flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-rose-500"></span>ランドのイベント
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span>ランド
           </button>
           <button type="button" id="btnSelectSeaEvents" class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold border transition cursor-pointer inline-flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-sky-500"></span>シーのイベント
+            <span class="w-2 h-2 rounded-full bg-sky-500"></span>シー
           </button>
         </div>
 
         <div class="flex flex-wrap items-center gap-2 lg:ml-auto">
-          <input id="searchInput" type="search" placeholder="商品名・メモで検索"
-            class="flex-1 min-w-[200px] sm:w-64 px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
-          <button type="button" id="btnOnlyChecked" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer">選択済みのみ</button>
-          <button type="button" id="btnResetAll" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-600 hover:text-rose-600 hover:border-rose-200 cursor-pointer">リセット</button>
+          <input id="searchInput" type="search" placeholder="商品名で検索"
+            class="flex-1 min-w-[68px] lg:w-64 px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+          <button type="button" id="btnOnlyChecked" class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer">選択済みのみ</button>
+          <button type="button" id="btnResetAll" class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-600 hover:text-rose-600 hover:border-rose-200 cursor-pointer">リセット</button>
         </div>
       </div>
 
@@ -103,6 +146,21 @@
     const money = n => '¥' + Number(n || 0).toLocaleString('ja-JP');
     const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
+    // アクセントカラーを白と混ぜて淡い背景色を生成（ratioが大きいほど濃くなる）
+    function tintWithWhite(color, ratio = 0.15) {
+      const c = String(color || '').trim();
+      const m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+      if (m) {
+        let h = m[1];
+        if (h.length === 3) h = h.split('').map(x => x + x).join('');
+        const r = Math.round(parseInt(h.slice(0, 2), 16) * ratio + 255 * (1 - ratio));
+        const g = Math.round(parseInt(h.slice(2, 4), 16) * ratio + 255 * (1 - ratio));
+        const b = Math.round(parseInt(h.slice(4, 6), 16) * ratio + 255 * (1 - ratio));
+        return `rgb(${r}, ${g}, ${b})`;
+      }
+      return `color-mix(in srgb, ${c || '#137c99'} ${Math.round(ratio * 100)}%, #ffffff)`;
+    }
+
     function formatDate(iso, fallback) {
       if (fallback && fallback.trim()) return fallback.trim();
       const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -134,26 +192,32 @@
       const t = totals();
       const cards = EVENTS.map(e => {
         const pm = PARK_META[e.park] || PARK_META.both;
-        return `<div class="bg-white border ${activeEventIds.has(e.id) ? 'border-slate-200' : 'border-slate-200/60 opacity-65'} rounded-2xl p-4 shadow-sm flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${pm.cls}">${pm.label}</span>
-              <span class="w-2.5 h-2.5 rounded-full" style="background:${esc(e.accent || '#137c99')}"></span>
+        const evImg = (e.eventImage || '').trim();
+        return `<div class="summary-card relative overflow-hidden bg-white border ${activeEventIds.has(e.id) ? 'border-slate-200' : 'border-slate-200/50 opacity-35'} rounded-2xl shadow-sm min-w-0">
+          ${evImg ? `<img src="${esc(evImg)}" alt="" aria-hidden="true" loading="lazy" class="absolute inset-0 w-full h-full object-cover blur-[4px] scale-110 pointer-events-none select-none" onerror="this.remove()" /><div class="absolute inset-0 bg-white/75 pointer-events-none"></div>` : ''}
+          <div class="summary-card-inner relative z-10 h-full p-3.5 sm:p-4 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="summary-card-badge px-2 py-0.5 rounded-md text-[11px] font-bold border ${pm.cls}">${pm.label}</span>
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${esc(e.accent || '#137c99')}"></span>
+              </div>
+              <div class="summary-card-title mt-2 text-xs font-extrabold text-slate-800 leading-snug line-clamp-3" title="${esc(e.title)}">${esc(e.title)}</div>
             </div>
-            <div class="mt-2 text-xs font-extrabold text-slate-700 leading-snug">${esc(e.title)}</div>
-          </div>
-          <div class="mt-3">
-            <div class="text-xl sm:text-2xl font-black text-slate-900 tabular-nums">${money(t.by[e.id])}</div>
-            <div class="mt-1 text-[11px] text-slate-500">選択 ${t.linesBy[e.id]}商品 / ${esc(formatDate(e.startDate, e.saleLabel))}</div>
+            <div class="mt-2">
+              <div class="summary-card-amount text-xl sm:text-2xl font-black text-slate-900 tabular-nums">${money(t.by[e.id])}</div>
+              <div class="summary-card-sub mt-1 text-[11px] text-slate-600 leading-snug">選択 ${t.linesBy[e.id]}商品 / ${esc(formatDate(e.startDate, e.saleLabel))}</div>
+            </div>
           </div>
         </div>`;
       }).join('');
       document.getElementById('summaryGrid').innerHTML = cards + `
-        <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col justify-between">
-          <div class="text-xs font-bold text-slate-300">全イベント合計（${EVENTS.length}イベント）</div>
-          <div class="mt-3">
-            <div class="text-2xl sm:text-3xl font-black tabular-nums">${money(t.grand)}</div>
-            <div class="mt-1 text-[11px] text-slate-300">${t.lines}商品・合計 ${t.units}個を選択中</div>
+        <div class="summary-card relative overflow-hidden bg-slate-900 text-white rounded-2xl shadow-md min-w-0">
+          <div class="summary-card-inner relative z-10 h-full p-3.5 sm:p-4 flex flex-col justify-between">
+            <div class="summary-card-title text-xs font-bold text-slate-300">全イベント合計（${EVENTS.length}イベント）</div>
+            <div class="mt-2">
+              <div class="summary-card-amount text-2xl sm:text-3xl font-black tabular-nums">${money(t.grand)}</div>
+              <div class="summary-card-sub mt-1 text-[11px] text-slate-300">${t.lines}商品・合計 ${t.units}個を選択中</div>
+            </div>
           </div>
         </div>`;
       document.getElementById('stickyTotalAmount').textContent = money(t.grand);
@@ -188,7 +252,7 @@
         renderAll();
       }));
 
-      document.getElementById('btnOnlyChecked').className = `px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+      document.getElementById('btnOnlyChecked').className = `shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
         onlyChecked ? 'bg-sky-600 text-white border-sky-600' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`;
       document.getElementById('stickyOnlyCheckedBtn').textContent = onlyChecked ? 'すべて表示に戻す' : '選択済みを確認';
     }
@@ -214,9 +278,11 @@
         found += items.length;
         const secTotal = items.reduce((s, it) => s + Number(it.price || 0) * Number(selected[it.id] || 0), 0);
         const pm = PARK_META[ev.park] || PARK_META.both;
+        const accent = ev.accent || '#137c99';
+        const soft = tintWithWhite(accent, 0.15);
 
         html += `
-        <section class="space-y-3" style="--item-accent:${esc(ev.accent||'#137c99')};--item-dark:${esc(ev.dark||'#103c5b')};--item-soft:${esc(ev.soft||'#e8f6fa')}">
+        <section class="space-y-3" style="--item-accent:${esc(accent)};--item-dark:${esc(ev.dark||'#103c5b')};--item-soft:${esc(soft)}">
           <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-2 border-b border-slate-200">
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -232,32 +298,30 @@
             <div class="text-base sm:text-lg font-extrabold tabular-nums">この表示の小計 <span style="color:var(--item-dark)">${money(secTotal)}</span></div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
             ${items.map(it => {
               const qty = Number(selected[it.id] || 0), sub = qty ? Number(it.price || 0) * qty : 0;
               const url = (it.officialUrl || '').trim();
               const note = (it.note || '').trim();
               return `
-              <article data-card="${esc(it.id)}" class="product-card ${qty ? 'is-checked' : ''} bg-white border border-slate-200 rounded-2xl p-3 flex gap-3.5 cursor-pointer select-none">
-                <div class="w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-xl overflow-hidden flex items-center justify-center" style="background:var(--item-soft)">
-                  ${it.img ? `<img src="${esc(it.img)}" alt="${esc(it.name)}" loading="lazy" class="w-full h-full object-cover" onerror="this.outerHTML='<div class=\\'text-2xl opacity-40\\'>🎁</div>'">` : '<div class="text-2xl opacity-40">🎁</div>'}
+              <article data-card="${esc(it.id)}" class="product-card ${qty ? 'is-checked' : ''} bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col cursor-pointer select-none min-w-0">
+                <div class="relative w-full aspect-[3/2] shrink-0 overflow-hidden flex items-center justify-center" style="background:var(--item-soft)">
+                  ${it.img ? `<img src="${esc(it.img)}" alt="${esc(it.name)}" loading="lazy" class="w-full h-full object-contain p-1.5" onerror="this.outerHTML='<div class=\\'text-2xl opacity-40\\'>🎁</div>'">` : '<div class="text-2xl opacity-40">🎁</div>'}
+                  <input type="checkbox" data-chk="${esc(it.id)}" ${qty ? 'checked' : ''} class="product-card-check custom-check absolute top-2 left-2 w-5 h-5 rounded cursor-pointer shadow-sm bg-white/90" />
                 </div>
-                <div class="flex-1 min-w-0 flex flex-col">
-                  <div class="flex items-start gap-2">
-                    <input type="checkbox" data-chk="${esc(it.id)}" ${qty ? 'checked' : ''} class="custom-check mt-0.5 w-5 h-5 rounded cursor-pointer shrink-0" />
-                    <div class="text-sm font-extrabold text-slate-900 leading-snug break-words flex-1">${esc(it.name)}</div>
+                <div class="product-card-body bg-white flex-1 min-w-0 p-2.5 sm:p-3 flex flex-col gap-1">
+                  <div class="product-card-name text-xs sm:text-sm font-extrabold text-slate-900 leading-snug break-words line-clamp-2" title="${esc(it.name)}">${esc(it.name)}</div>
+                  <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                    <div class="product-card-price text-base sm:text-lg font-black text-slate-900 tabular-nums">${money(it.price)}</div>
+                    ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-link="1" class="product-card-meta inline-flex items-center gap-0.5 text-[11px] font-bold text-sky-700 hover:text-sky-900 underline underline-offset-2 shrink-0">公式 ↗</a>` : ''}
                   </div>
-                  <div class="mt-1.5 text-lg font-black text-slate-900 tabular-nums">${money(it.price)}</div>
-                  <div class="mt-1 min-h-[20px] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
-                    ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-link="1" class="inline-flex items-center gap-1 font-bold text-sky-700 hover:text-sky-900 underline underline-offset-2">公式ページ ↗</a>` : ''}
-                    ${note ? `<span class="text-[11px] text-slate-500">${esc(note)}</span>` : ''}
-                  </div>
-                  <div class="mt-auto pt-2.5 flex items-center gap-2 text-xs text-slate-600">
-                    <label class="font-semibold text-slate-500">個数</label>
-                    <select data-qty="${esc(it.id)}" ${qty ? '' : 'disabled'} class="border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold bg-white disabled:opacity-40 cursor-pointer">
+                  ${note ? `<div class="product-card-meta text-[11px] text-slate-500 leading-tight line-clamp-1" title="${esc(note)}">${esc(note)}</div>` : ''}
+                  <div class="product-card-footer mt-auto pt-1.5 border-t border-slate-100 flex items-center gap-1.5 text-xs text-slate-600">
+                    <label class="product-card-qty-label font-semibold text-slate-500 shrink-0">個数</label>
+                    <select data-qty="${esc(it.id)}" ${qty ? '' : 'disabled'} class="product-card-qty border border-slate-200 rounded-lg px-1.5 py-0.5 text-xs font-bold bg-white disabled:opacity-40 cursor-pointer">
                       ${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${qty === n ? 'selected' : ''}>${n}個</option>`).join('')}
                     </select>
-                    <span class="ml-auto font-extrabold tabular-nums" style="color:${qty ? 'var(--item-dark)' : '#94a3b8'}">${qty ? money(sub) : '未選択'}</span>
+                    <span class="ml-auto font-extrabold tabular-nums truncate" style="color:${qty ? 'var(--item-dark)' : '#94a3b8'}">${qty ? money(sub) : '未選択'}</span>
                   </div>
                 </div>
               </article>`;
