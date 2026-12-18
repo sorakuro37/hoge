@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>東京ディズニーリゾート グッズ購入チェックリスト</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="./data.js"></script>
+  <style>
+    body {
+      background: #f5f7fb;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .product-card { transition: border-color .15s, box-shadow .15s, transform .15s; }
+    .product-card:hover { transform: translateY(-1px); }
+    .product-card.is-checked {
+      border-color: var(--item-accent, #137c99);
+      box-shadow: 0 6px 20px -4px rgba(15, 23, 42, .12);
+    }
+    .custom-check { accent-color: var(--item-accent, #137c99); }
+  </style>
+</head>
+<body class="text-slate-800 antialiased pb-28">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-7">
+    <header class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-sky-900 to-cyan-700 text-white px-5 py-6 sm:px-8 sm:py-8 shadow-lg">
+      <div class="relative z-10">
+        <div class="text-[11px] sm:text-xs font-extrabold tracking-[0.18em] text-cyan-200 uppercase">TOKYO DISNEY RESORT / GOODS PLANNER</div>
+        <h1 id="siteTitle" class="mt-2 text-2xl sm:text-4xl font-black tracking-tight">グッズ購入チェックリスト</h1>
+        <p id="siteSubtitle" class="mt-2 text-xs sm:text-sm text-sky-100/90 max-w-3xl leading-relaxed">
+          気になるグッズにチェックを入れて購入個数を指定すると、イベント別・全体の合計金額を自動計算します。選択内容はお使いのブラウザに保存されます。
+        </p>
+      </div>
+    </header>
+
+    <section id="summaryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-5"></section>
+
+    <section class="mt-5 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-500 mr-1">自動選択:</span>
+          <button type="button" id="btnSelectAllEvents" class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold border transition cursor-pointer">すべて</button>
+          <button type="button" id="btnSelectLandEvents" class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold border transition cursor-pointer inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span>ランドのイベント
+          </button>
+          <button type="button" id="btnSelectSeaEvents" class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold border transition cursor-pointer inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-sky-500"></span>シーのイベント
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 lg:ml-auto">
+          <input id="searchInput" type="search" placeholder="商品名・メモで検索"
+            class="flex-1 min-w-[200px] sm:w-64 px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+          <button type="button" id="btnOnlyChecked" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer">選択済みのみ</button>
+          <button type="button" id="btnResetAll" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-600 hover:text-rose-600 hover:border-rose-200 cursor-pointer">リセット</button>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-slate-500">イベント選択（複数同時選択可）</span>
+          <span id="selectedEventCountLabel" class="text-xs font-semibold text-slate-400"></span>
+        </div>
+        <div id="eventTabs" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <main id="productsContainer" class="mt-6 space-y-8"></main>
+
+    <footer class="mt-12 pt-6 border-t border-slate-200 text-xs text-slate-500 leading-relaxed space-y-2">
+      <div class="font-bold text-slate-700">掲載情報について</div>
+      <p>価格（税込）・内容・販売状況は変更または品切れとなる場合があります。購入数はお買い物予算の試算用であり、実際の購入制限を示すものではありません。</p>
+      <div id="officialSources" class="space-y-1"></div>
+      <div id="updatedAtLabel" class="text-[11px] text-slate-400"></div>
+    </footer>
+  </div>
+
+  <div class="fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-700 text-white shadow-2xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-4 min-w-0">
+        <div>
+          <div class="text-[11px] text-slate-400 font-bold">選択中の合計金額</div>
+          <div id="stickyTotalAmount" class="text-xl sm:text-2xl font-black tabular-nums">¥0</div>
+        </div>
+        <div id="stickyTotalDetail" class="text-xs sm:text-sm text-slate-300 font-semibold truncate">0商品・合計 0個</div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="stickyOnlyCheckedBtn" class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-600 bg-slate-800 hover:bg-slate-700 cursor-pointer">選択済みを確認</button>
+        <button type="button" id="scrollTopBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 cursor-pointer">上部へ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let APP_DATA = null, EVENTS = [], STORAGE_KEY = 'tdr_goods_selection_v2';
+    let selected = {}, activeEventIds = new Set(), searchQuery = '', onlyChecked = false;
+
+    const PARK_META = {
+      land: { label: 'ランド', cls: 'bg-rose-100 text-rose-700 border-rose-200' },
+      sea:  { label: 'シー',   cls: 'bg-sky-100 text-sky-700 border-sky-200' },
+      both: { label: '共通',   cls: 'bg-violet-100 text-violet-700 border-violet-200' }
+    };
+    const money = n => '¥' + Number(n || 0).toLocaleString('ja-JP');
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+    function formatDate(iso, fallback) {
+      if (fallback && fallback.trim()) return fallback.trim();
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return iso || '';
+      const d = new Date(+m[1], +m[2] - 1, +m[3]);
+      return `${+m[1]}年${+m[2]}月${+m[3]}日（${'日月火水木金土'[d.getDay()]}）〜`;
+    }
+
+    function saveSel() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(selected)); } catch {} }
+    function loadSel() { try { selected = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch { selected = {}; } }
+
+    const getLandIds = () => EVENTS.filter(e => e.park === 'land' || e.park === 'both').map(e => e.id);
+    const getSeaIds  = () => EVENTS.filter(e => e.park === 'sea'  || e.park === 'both').map(e => e.id);
+    const setsEq = (s, arr) => s.size === arr.length && arr.every(id => s.has(id));
+
+    function totals() {
+      const by = {}, linesBy = {}; let grand = 0, units = 0, lines = 0;
+      for (const e of EVENTS) {
+        by[e.id] = 0; linesBy[e.id] = 0;
+        for (const it of e.items) {
+          const q = Number(selected[it.id] || 0);
+          if (q > 0) { const sub = Number(it.price || 0) * q; by[e.id] += sub; linesBy[e.id]++; grand += sub; units += q; lines++; }
+        }
+      }
+      return { by, linesBy, grand, units, lines };
+    }
+
+    function renderSummary() {
+      const t = totals();
+      const cards = EVENTS.map(e => {
+        const pm = PARK_META[e.park] || PARK_META.both;
+        return `<div class="bg-white border ${activeEventIds.has(e.id) ? 'border-slate-200' : 'border-slate-200/60 opacity-65'} rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${pm.cls}">${pm.label}</span>
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${esc(e.accent || '#137c99')}"></span>
+            </div>
+            <div class="mt-2 text-xs font-extrabold text-slate-700 leading-snug">${esc(e.title)}</div>
+          </div>
+          <div class="mt-3">
+            <div class="text-xl sm:text-2xl font-black text-slate-900 tabular-nums">${money(t.by[e.id])}</div>
+            <div class="mt-1 text-[11px] text-slate-500">選択 ${t.linesBy[e.id]}商品 / ${esc(formatDate(e.startDate, e.saleLabel))}</div>
+          </div>
+        </div>`;
+      }).join('');
+      document.getElementById('summaryGrid').innerHTML = cards + `
+        <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-col justify-between">
+          <div class="text-xs font-bold text-slate-300">全イベント合計（${EVENTS.length}イベント）</div>
+          <div class="mt-3">
+            <div class="text-2xl sm:text-3xl font-black tabular-nums">${money(t.grand)}</div>
+            <div class="mt-1 text-[11px] text-slate-300">${t.lines}商品・合計 ${t.units}個を選択中</div>
+          </div>
+        </div>`;
+      document.getElementById('stickyTotalAmount').textContent = money(t.grand);
+      document.getElementById('stickyTotalDetail').textContent = `${t.lines}商品・合計 ${t.units}個を選択中`;
+    }
+
+    function renderControls() {
+      const allIds = EVENTS.map(e => e.id), landIds = getLandIds(), seaIds = getSeaIds();
+      const setBtn = (id, active, onCls) => {
+        document.getElementById(id).className = `px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold border transition cursor-pointer inline-flex items-center gap-1.5 ${
+          active ? onCls : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`;
+      };
+      setBtn('btnSelectAllEvents',  allIds.length && setsEq(activeEventIds, allIds),  'bg-slate-900 text-white border-slate-900');
+      setBtn('btnSelectLandEvents', landIds.length && setsEq(activeEventIds, landIds),'bg-rose-600 text-white border-rose-600');
+      setBtn('btnSelectSeaEvents',  seaIds.length && setsEq(activeEventIds, seaIds),  'bg-sky-600 text-white border-sky-600');
+
+      document.getElementById('selectedEventCountLabel').textContent = `${activeEventIds.size} / ${EVENTS.length} イベント選択中`;
+      document.getElementById('eventTabs').innerHTML = EVENTS.map(e => {
+        const on = activeEventIds.has(e.id), pm = PARK_META[e.park] || PARK_META.both;
+        return `<button type="button" data-ev="${esc(e.id)}" aria-pressed="${on}"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold border transition cursor-pointer ${on ? 'text-white shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}"
+          style="${on ? `background:${esc(e.accent||'#137c99')};border-color:${esc(e.accent||'#137c99')};` : ''}">
+          <span>${on ? '✓' : '+'}</span>
+          <span>${esc(e.short || e.title)}</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold ${on ? 'bg-black/20 text-white' : pm.cls}">${pm.label}</span>
+        </button>`;
+      }).join('');
+
+      document.querySelectorAll('[data-ev]').forEach(b => b.addEventListener('click', () => {
+        const id = b.dataset.ev;
+        activeEventIds.has(id) ? activeEventIds.delete(id) : activeEventIds.add(id);
+        renderAll();
+      }));
+
+      document.getElementById('btnOnlyChecked').className = `px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+        onlyChecked ? 'bg-sky-600 text-white border-sky-600' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`;
+      document.getElementById('stickyOnlyCheckedBtn').textContent = onlyChecked ? 'すべて表示に戻す' : '選択済みを確認';
+    }
+
+    function renderProducts() {
+      const root = document.getElementById('productsContainer');
+      const visible = EVENTS.filter(e => activeEventIds.has(e.id));
+      if (!visible.length) {
+        root.innerHTML = '<div class="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center text-slate-500 text-sm">表示するイベントを1つ以上選択してください。</div>';
+        return;
+      }
+      const q = searchQuery.trim().toLowerCase();
+      let html = '', found = 0;
+
+      for (const ev of visible) {
+        const items = ev.items.filter(it => {
+          const qty = Number(selected[it.id] || 0);
+          if (onlyChecked && qty <= 0) return false;
+          if (!q) return true;
+          return `${it.name || ''} ${it.note || ''}`.toLowerCase().includes(q);
+        });
+        if (!items.length && (q || onlyChecked)) continue;
+        found += items.length;
+        const secTotal = items.reduce((s, it) => s + Number(it.price || 0) * Number(selected[it.id] || 0), 0);
+        const pm = PARK_META[ev.park] || PARK_META.both;
+
+        html += `
+        <section class="space-y-3" style="--item-accent:${esc(ev.accent||'#137c99')};--item-dark:${esc(ev.dark||'#103c5b')};--item-soft:${esc(ev.soft||'#e8f6fa')}">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-2 border-b border-slate-200">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${pm.cls}">${pm.label}</span>
+                <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">${esc(ev.title)}</h2>
+                <div class="inline-flex items-center gap-1.5">
+                  <button type="button" data-ev-all="${esc(ev.id)}" class="px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-900 hover:text-white transition cursor-pointer">全選択</button>
+                  <button type="button" data-ev-none="${esc(ev.id)}" class="px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer">全解除</button>
+                </div>
+              </div>
+              <div class="text-xs text-slate-500">${esc(formatDate(ev.startDate, ev.saleLabel))} ／ ${ev.items.length}アイテム</div>
+            </div>
+            <div class="text-base sm:text-lg font-extrabold tabular-nums">この表示の小計 <span style="color:var(--item-dark)">${money(secTotal)}</span></div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${items.map(it => {
+              const qty = Number(selected[it.id] || 0), sub = qty ? Number(it.price || 0) * qty : 0;
+              const url = (it.officialUrl || '').trim();
+              const note = (it.note || '').trim();
+              return `
+              <article data-card="${esc(it.id)}" class="product-card ${qty ? 'is-checked' : ''} bg-white border border-slate-200 rounded-2xl p-3 flex gap-3.5 cursor-pointer select-none">
+                <div class="w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-xl overflow-hidden flex items-center justify-center" style="background:var(--item-soft)">
+                  ${it.img ? `<img src="${esc(it.img)}" alt="${esc(it.name)}" loading="lazy" class="w-full h-full object-cover" onerror="this.outerHTML='<div class=\\'text-2xl opacity-40\\'>🎁</div>'">` : '<div class="text-2xl opacity-40">🎁</div>'}
+                </div>
+                <div class="flex-1 min-w-0 flex flex-col">
+                  <div class="flex items-start gap-2">
+                    <input type="checkbox" data-chk="${esc(it.id)}" ${qty ? 'checked' : ''} class="custom-check mt-0.5 w-5 h-5 rounded cursor-pointer shrink-0" />
+                    <div class="text-sm font-extrabold text-slate-900 leading-snug break-words flex-1">${esc(it.name)}</div>
+                  </div>
+                  <div class="mt-1.5 text-lg font-black text-slate-900 tabular-nums">${money(it.price)}</div>
+                  <div class="mt-1 min-h-[20px] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                    ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-link="1" class="inline-flex items-center gap-1 font-bold text-sky-700 hover:text-sky-900 underline underline-offset-2">公式ページ ↗</a>` : ''}
+                    ${note ? `<span class="text-[11px] text-slate-500">${esc(note)}</span>` : ''}
+                  </div>
+                  <div class="mt-auto pt-2.5 flex items-center gap-2 text-xs text-slate-600">
+                    <label class="font-semibold text-slate-500">個数</label>
+                    <select data-qty="${esc(it.id)}" ${qty ? '' : 'disabled'} class="border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold bg-white disabled:opacity-40 cursor-pointer">
+                      ${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${qty === n ? 'selected' : ''}>${n}個</option>`).join('')}
+                    </select>
+                    <span class="ml-auto font-extrabold tabular-nums" style="color:${qty ? 'var(--item-dark)' : '#94a3b8'}">${qty ? money(sub) : '未選択'}</span>
+                  </div>
+                </div>
+              </article>`;
+            }).join('')}
+          </div>
+        </section>`;
+      }
+
+      root.innerHTML = (html && (found || (!q && !onlyChecked)))
+        ? html
+        : '<div class="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center text-slate-500 text-sm">該当する商品がありません。</div>';
+
+      // イベント全選択（個数はすべて1に設定）
+      root.querySelectorAll('[data-ev-all]').forEach(b => b.addEventListener('click', () => {
+        const ev = EVENTS.find(e => e.id === b.dataset.evAll);
+        if (!ev) return;
+        ev.items.forEach(it => { selected[it.id] = 1; });
+        saveSel(); renderSummary(); renderProducts();
+      }));
+      // イベント全解除
+      root.querySelectorAll('[data-ev-none]').forEach(b => b.addEventListener('click', () => {
+        const ev = EVENTS.find(e => e.id === b.dataset.evNone);
+        if (!ev) return;
+        ev.items.forEach(it => { delete selected[it.id]; });
+        saveSel(); renderSummary(); renderProducts();
+      }));
+      root.querySelectorAll('[data-link]').forEach(a => a.addEventListener('click', e => e.stopPropagation()));
+      root.querySelectorAll('[data-chk]').forEach(c => {
+        c.addEventListener('click', e => e.stopPropagation());
+        c.addEventListener('change', () => {
+          c.checked ? (selected[c.dataset.chk] = selected[c.dataset.chk] || 1) : delete selected[c.dataset.chk];
+          saveSel(); renderSummary(); renderProducts();
+        });
+      });
+      root.querySelectorAll('[data-qty]').forEach(s => {
+        s.addEventListener('click', e => e.stopPropagation());
+        s.addEventListener('change', () => { selected[s.dataset.qty] = Number(s.value); saveSel(); renderSummary(); renderProducts(); });
+      });
+      root.querySelectorAll('[data-card]').forEach(card => card.addEventListener('click', () => {
+        const id = card.dataset.card;
+        selected[id] ? delete selected[id] : (selected[id] = 1);
+        saveSel(); renderSummary(); renderProducts();
+      }));
+    }
+
+    function renderAll() { renderControls(); renderSummary(); renderProducts(); }
+
+    document.getElementById('btnSelectAllEvents').addEventListener('click', () => { activeEventIds = new Set(EVENTS.map(e => e.id)); renderAll(); });
+    document.getElementById('btnSelectLandEvents').addEventListener('click', () => { activeEventIds = new Set(getLandIds()); renderAll(); });
+    document.getElementById('btnSelectSeaEvents').addEventListener('click', () => { activeEventIds = new Set(getSeaIds()); renderAll(); });
+    document.getElementById('searchInput').addEventListener('input', e => { searchQuery = e.target.value; renderProducts(); });
+    const toggleOnly = () => { onlyChecked = !onlyChecked; renderControls(); renderProducts(); };
+    document.getElementById('btnOnlyChecked').addEventListener('click', toggleOnly);
+    document.getElementById('stickyOnlyCheckedBtn').addEventListener('click', toggleOnly);
+    document.getElementById('btnResetAll').addEventListener('click', () => {
+      if (Object.keys(selected).length && confirm('選択した商品と個数をすべてリセットしますか？')) { selected = {}; saveSel(); renderSummary(); renderProducts(); }
+    });
+    document.getElementById('scrollTopBtn').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+    (async () => {
+      try {
+        try {
+          const r = await fetch('./data.json?t=' + Date.now(), { cache: 'no-store' });
+          if (r.ok) APP_DATA = await r.json();
+        } catch {}
+        if (!APP_DATA && window.__DISNEY_GOODS_DATA__) APP_DATA = window.__DISNEY_GOODS_DATA__;
+        if (!APP_DATA) throw new Error('data.json が見つかりません。');
+
+        const normalizePark = (p) => {
+          const v = String(p || '').trim().toLowerCase();
+          if (v === 'tdl' || v === 'land') return 'land';
+          if (v === 'tds' || v === 'sea')  return 'sea';
+          return 'both';
+        };
+
+        const topGoods = Array.isArray(APP_DATA.goods) ? APP_DATA.goods : [];
+
+        EVENTS = [...(APP_DATA.events || [])].map(e => {
+          const nestedItems = Array.isArray(e.items)
+            ? [...e.items].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+            : [];
+          const linkedGoods = topGoods.filter(g => g.eventId === e.id);
+
+          // 既存の events[].items と、master_app 側のトップレベル goods を重複除外して結合
+          const mergedItems = [...nestedItems];
+          for (const g of linkedGoods) {
+            const idx = mergedItems.findIndex(it =>
+              (g.id && it.id === g.id) ||
+              (g.officialUrl && it.officialUrl && it.officialUrl.trim() === g.officialUrl.trim())
+            );
+            if (idx >= 0) mergedItems[idx] = { ...mergedItems[idx], ...g };
+            else mergedItems.push(g);
+          }
+
+          return {
+            ...e,
+            park: normalizePark(e.park),
+            items: mergedItems
+          };
+        });
+
+        STORAGE_KEY = `tdr_goods_sel_${APP_DATA.appName || 'default'}_v2`;
+        if (APP_DATA.siteTitle) { document.title = APP_DATA.siteTitle; document.getElementById('siteTitle').textContent = APP_DATA.siteTitle; }
+        if (APP_DATA.siteSubtitle) document.getElementById('siteSubtitle').textContent = APP_DATA.siteSubtitle;
+
+        document.getElementById('officialSources').innerHTML = EVENTS.filter(e => e.official || e.catalog).map(e => {
+          const a = [];
+          if (e.official) a.push(`<a href="${esc(e.official)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">公式イベントページ</a>`);
+          if (e.catalog)  a.push(`<a href="${esc(e.catalog)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">商品一覧</a>`);
+          return `<div>・${esc(e.title)}：${a.join(' ／ ')}</div>`;
+        }).join('');
+        if (APP_DATA.updatedAt) document.getElementById('updatedAtLabel').textContent = '最終更新：' + new Date(APP_DATA.updatedAt).toLocaleString('ja-JP');
+
+        loadSel();
+        activeEventIds = new Set(EVENTS.map(e => e.id));
+        renderAll();
+      } catch (err) {
+        document.getElementById('productsContainer').innerHTML = `<div class="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-6 text-sm">${esc(err.message)}</div>`;
+      }
+    })();
+  </script>
+</body>
+</html>
